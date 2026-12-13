@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Склад и заказы — демо</title>
+  <link rel="stylesheet" href="styles.css?v=1">
+</head>
+<body>
+  <div class="demo-banner">
+    <span>Демо на GitHub Pages — данные в браузере</span>
+    <button id="demo-reset" class="btn tiny ghost" type="button">Сбросить</button>
+    <a href="https://github.com/Lunora2/warehouse-pro" target="_blank" rel="noreferrer">код</a>
+  </div>
+  <div id="login-view" class="login-shell">
+    <form id="login-form" class="card login-card">
+      <div class="login-brand">Склад <span>/</span> Заказы</div>
+      <p class="muted">Вход в систему</p>
+      <label>Email
+        <input id="login-email" type="email" autocomplete="username" required>
+      </label>
+      <label>Пароль
+        <input id="login-password" type="password" autocomplete="current-password" required>
+      </label>
+      <button class="btn primary wide" type="submit">Войти</button>
+      <p class="demo-hint">Демо-доступ: admin@demo.local / secret123</p>
+      <p id="login-error" class="error"></p>
+    </form>
+  </div>
+
+  <div id="app-view" class="app-shell hidden">
+    <header class="topbar">
+      <div class="brand">Склад <span>/</span> Заказы</div>
+      <div class="userbox">
+        <span id="user-label" class="muted"></span>
+        <button id="logout" class="btn ghost" type="button">Выйти</button>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab active" type="button" data-tab="orders">Заказы</button>
+      <button class="tab" type="button" data-tab="stock">Склад</button>
+      <button class="tab" type="button" data-tab="works">Работы</button>
+    </nav>
+
+    <main class="page">
+      <section id="tab-stock" class="tab-panel hidden">
+        <div id="stats" class="stats"></div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Детали</h2>
+            <div class="actions">
+              <input id="parts-search" class="search" type="search" placeholder="Поиск по SKU или названию">
+              <button id="part-create" class="btn primary" type="button">Добавить деталь</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>SKU</th>
+                  <th>Название</th>
+                  <th>Остаток</th>
+                  <th>Резерв</th>
+                  <th>Доступно</th>
+                  <th>Цена</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="parts-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-orders" class="tab-panel">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Заказы</h2>
+            <div class="actions">
+              <select id="orders-filter" class="select">
+                <option value="">Все статусы</option>
+                <option value="draft">Черновик</option>
+                <option value="confirmed">Подтверждён</option>
+                <option value="in_progress">В работе</option>
+                <option value="ready">Готов</option>
+                <option value="paid">Оплачен</option>
+                <option value="cancelled">Отменён</option>
+              </select>
+              <button id="order-create" class="btn primary" type="button">Новый заказ</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Номер</th>
+                  <th>Клиент</th>
+                  <th>Статус</th>
+                  <th>Сумма</th>
+                  <th>Оплачено</th>
+                  <th>Остаток</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="orders-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-works" class="tab-panel hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Работы</h2>
+            <button id="work-create" class="btn primary" type="button">Добавить работу</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Название</th>
+                  <th>Цена</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="works-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
+  <aside id="order-drawer" class="drawer" aria-hidden="true">
+    <div class="drawer-head">
+      <div>
+        <div class="drawer-kicker">Заказ</div>
+        <h3 id="drawer-title">—</h3>
+      </div>
+      <button id="drawer-close" class="btn ghost" type="button">Закрыть</button>
+    </div>
+    <div id="order-detail" class="drawer-body"></div>
+  </aside>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <dialog id="modal" class="modal">
+    <form id="modal-form">
+      <h3 id="modal-title"></h3>
+      <div id="modal-body" class="modal-body"></div>
+      <div class="modal-actions">
+        <button type="button" id="modal-cancel" class="btn ghost">Отмена</button>
+        <button type="submit" id="modal-submit" class="btn primary">Сохранить</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>window.WAREHOUSE_API_BASE = "demo-api";</script>
+  <script src="demo-api.js"></script>
+  <script src="app.js?v=1"></script>
+</body>
+</html>
