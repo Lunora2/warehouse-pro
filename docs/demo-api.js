@@ -135,6 +135,8 @@
 
   function parseBody(init) {
     if (!init.body) return null;
+    if (init.body instanceof URLSearchParams) return Object.fromEntries(init.body.entries());
+    if (init.body instanceof FormData) return Object.fromEntries(init.body.entries());
     if (typeof init.body !== "string") return init.body;
     const headers = init.headers instanceof Headers ? init.headers : new Headers(init.headers || {});
     const type = headers.get("content-type") || "";
