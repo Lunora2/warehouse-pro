@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 UserRole = Literal["admin", "manager", "warehouse", "cashier"]
+PaymentMethod = Literal["cash", "card", "transfer"]
 
 
 class UserCreate(BaseModel):
@@ -111,7 +112,7 @@ class ItemOut(BaseModel):
 
 class PaymentIn(BaseModel):
     amount: Decimal = Field(gt=0)
-    method: str = Field(default="cash", max_length=32)
+    method: PaymentMethod = "cash"
     idempotency_key: str | None = Field(default=None, max_length=64)
 
 
@@ -173,3 +174,27 @@ class StockReport(BaseModel):
     stock_value: Decimal
     reserved_value: Decimal
     low_stock_count: int
+
+
+class RevenueByMethod(BaseModel):
+    cash: Decimal
+    card: Decimal
+    transfer: Decimal
+
+
+class RevenueDay(BaseModel):
+    date: str
+    cash: Decimal
+    card: Decimal
+    transfer: Decimal
+    total: Decimal
+
+
+class RevenueReport(BaseModel):
+    total_revenue: Decimal
+    payments_count: int
+    average_payment: Decimal
+    paid_orders_count: int
+    outstanding: Decimal
+    by_method: RevenueByMethod
+    daily: list[RevenueDay]

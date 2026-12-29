@@ -516,3 +516,143 @@ body.no-scroll { overflow: hidden; }
   font-size: 12px;
   color: var(--muted);
 }
+
+/* --- Отчёты --- */
+.tab-panel > .panel + .panel,
+.tab-panel > .report-cards + .panel {
+  margin-top: 16px;
+}
+
+.report-cards,
+.stock-cards {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.stock-cards {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 12px;
+}
+
+.report-body {
+  padding: 18px 20px 20px;
+}
+
+.chart {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  min-height: 240px;
+  padding-top: 6px;
+}
+
+.bar {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.bar-area {
+  height: 190px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.bar-stack {
+  width: min(100%, 34px);
+  display: flex;
+  flex-direction: column-reverse;
+  border-radius: 6px 6px 2px 2px;
+  overflow: hidden;
+  min-height: 2px;
+}
+
+.bar-stack .seg { width: 100%; display: block; }
+
+.seg.cash, .method-bar span.cash, .dot.cash { background: #059669; }
+.seg.card, .method-bar span.card, .dot.card { background: #2563eb; }
+.seg.transfer, .method-bar span.transfer, .dot.transfer { background: #7c3aed; }
+
+.bar-label {
+  text-align: center;
+  font-size: 11px;
+  color: var(--muted);
+  padding-top: 6px;
+  white-space: nowrap;
+}
+
+.bar:hover .bar-stack { filter: brightness(1.08); }
+
+.method-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.method-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.method-name { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.method-value { font-variant-numeric: tabular-nums; }
+
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.method-bar {
+  margin-top: 5px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.method-bar span { display: block; height: 100%; border-radius: 999px; }
+
+.low-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.low-chip {
+  display: inline-flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 6px 10px;
+  border: 1px solid rgba(220, 38, 38, 0.25);
+  background: #fef2f2;
+  color: #7f1d1d;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+@media (max-width: 920px) {
+  .report-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stock-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .chart { gap: 3px; }
+  .bar-label { font-size: 9px; }
+}
+
+@media (max-width: 560px) {
+  .report-cards, .stock-cards { grid-template-columns: 1fr; }
+  .bar-area { height: 150px; }
+  .bar-stack { width: min(100%, 18px); }
+}
+
+.app-shell { padding-bottom: 56px; }
+
+tr.clickable { cursor: pointer; }

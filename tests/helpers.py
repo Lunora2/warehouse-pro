@@ -79,8 +79,8 @@ def set_status(client, headers, order_id, target, comment=""):
     )
 
 
-def pay(client, headers, order_id, amount, key=None):
-    body = {"amount": amount, "method": "card"}
+def pay(client, headers, order_id, amount, key=None, method="card"):
+    body = {"amount": amount, "method": method}
     if key:
         body["idempotency_key"] = key
     return client.post(f"/api/v1/orders/{order_id}/payments", headers=headers, json=body)

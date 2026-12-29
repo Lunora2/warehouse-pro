@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Склад и заказы — демо</title>
-  <link rel="stylesheet" href="styles.css?v=1">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
   <div class="demo-banner">
@@ -23,6 +24,7 @@
         <input id="login-password" type="password" autocomplete="current-password" required>
       </label>
       <button class="btn primary wide" type="submit">Войти</button>
+      <button class="btn ghost wide" type="button" id="demo-login">Войти с демо-доступом</button>
       <p class="demo-hint">Демо-доступ: admin@demo.local / secret123</p>
       <p id="login-error" class="error"></p>
     </form>
@@ -41,6 +43,7 @@
       <button class="tab active" type="button" data-tab="orders">Заказы</button>
       <button class="tab" type="button" data-tab="stock">Склад</button>
       <button class="tab" type="button" data-tab="works">Работы</button>
+      <button class="tab" type="button" data-tab="reports">Отчёты</button>
     </nav>
 
     <main class="page">
@@ -79,6 +82,7 @@
           <div class="panel-head">
             <h2>Заказы</h2>
             <div class="actions">
+              <input id="orders-search" class="search" type="search" placeholder="Поиск по номеру или клиенту">
               <select id="orders-filter" class="select">
                 <option value="">Все статусы</option>
                 <option value="draft">Черновик</option>
@@ -130,6 +134,36 @@
           </div>
         </div>
       </section>
+
+      <section id="tab-reports" class="tab-panel hidden">
+        <div id="revenue-cards" class="report-cards"></div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Выручка по дням</h2>
+            <div class="actions">
+              <select id="revenue-days" class="select">
+                <option value="7">Последние 7 дней</option>
+                <option value="14" selected>Последние 14 дней</option>
+                <option value="30">Последние 30 дней</option>
+              </select>
+            </div>
+          </div>
+          <div class="report-body">
+            <div id="revenue-chart" class="chart"></div>
+            <div id="revenue-methods" class="method-list"></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Склад</h2>
+          </div>
+          <div class="report-body">
+            <div id="stock-report" class="stock-report"></div>
+          </div>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -160,6 +194,6 @@
 
   <script>window.WAREHOUSE_API_BASE = "demo-api";</script>
   <script src="demo-api.js"></script>
-  <script src="app.js?v=1"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>

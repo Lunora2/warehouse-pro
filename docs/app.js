@@ -9,8 +9,11 @@ const state = {
   works: [],
   orders: [],
   report: null,
+  revenue: null,
+  revenueDays: 14,
   order: null,
   filter: "",
+  orderQuery: "",
 };
 
 let modalSubmit = null;
@@ -128,7 +131,7 @@ function logout() {
   state.order = null;
   localStorage.removeItem("wh_token");
   hideDrawer();
-  history.replaceState(null, "", "/");
+  history.replaceState(null, "", location.pathname);
   showLogin();
 }
 
@@ -138,16 +141,18 @@ async function loadSession() {
 }
 
 async function loadAll() {
-  const [parts, works, orders, report] = await Promise.all([
+  const [parts, works, orders, report, revenue] = await Promise.all([
     api("/parts?limit=100&offset=0"),
     api("/works"),
     api("/orders?limit=100&offset=0"),
     api("/reports/stock"),
+    api(`/reports/revenue?days=${state.revenueDays}`),
   ]);
   state.parts = parts.items ?? parts;
   state.works = works;
   state.orders = orders.items ?? orders;
   state.report = report;
+  state.revenue = revenue;
   renderAll();
 }
 
@@ -156,6 +161,7 @@ function renderAll() {
   renderParts();
   renderWorks();
   renderOrders();
+  renderReports();
   renderOrderDetail();
 }
 
@@ -168,6 +174,83 @@ function renderStats() {
     <div class="stat"><div class="label">В резерве</div><div class="value">${money(state.report?.reserved_value)}</div></div>
     <div class="stat"><div class="label">Низкий остаток</div><div class="value ${low ? "danger" : ""}">${low}</div></div>
     <div class="stat"><div class="label">Открытых заказов</div><div class="value">${openOrders}</div></div>
+  `;
+}
+
+function renderReports() {
+  const revenue = state.revenue;
+  if (!revenue) return;
+  const daysSelect = $("#revenue-days");
+  if (daysSelect) daysSelect.value = String(state.revenueDays);
+  const total = asNumber(revenue.total_revenue);
+  const cards = [
+    ["Выручка за период", money(revenue.total_revenue), "accent"],
+    ["Платежей", String(revenue.payments_count ?? 0), ""],
+    ["Средний платёж", money(revenue.average_payment), ""],
+    ["Оплачено заказов", String(revenue.paid_orders_count ?? 0), ""],
+    ["Ожидает оплаты", money(revenue.outstanding), ""],
+  ];
+  $("#revenue-cards").innerHTML = cards.map(([label, value, cls]) => `
+    <div class="stat">
+      <div class="label">${escapeHtml(label)}</div>
+      <div class="value ${cls}">${escapeHtml(value)}</div>
+    </div>`).join("");
+
+  const daily = revenue.daily || [];
+  const max = Math.max(1, ...daily.map((d) => asNumber(d.total)));
+  const showEvery = daily.length > 14 ? Math.ceil(daily.length / 14) : 1;
+  $("#revenue-chart").innerHTML = daily.map((d, idx) => {
+    const dayTotal = asNumber(d.total);
+    const height = dayTotal ? Math.max(3, Math.round((dayTotal / max) * 100)) : 0;
+    const segments = ["cash", "card", "transfer"]
+      .filter((method) => asNumber(d[method]) > 0)
+      .map((method) => `<span class="seg ${method}" style="height:${(asNumber(d[method]) / dayTotal * 100).toFixed(2)}%"></span>`)
+      .join("");
+    const date = new Date(`${d.date}T00:00:00Z`);
+    const label = date.toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" });
+    const labelHtml = (idx % showEvery === 0 || idx === daily.length - 1)
+      ? `<div class="bar-label">${escapeHtml(label)}</div>` : `<div class="bar-label">&nbsp;</div>`;
+    return `
+      <div class="bar" title="${escapeHtml(label)}: ${escapeHtml(money(dayTotal))}">
+        <div class="bar-area">
+          <div class="bar-stack" style="height:${height}%">${segments}</div>
+        </div>
+        ${labelHtml}
+      </div>`;
+  }).join("") || `<div class="empty">Нет данных</div>`;
+
+  const methods = [["cash", "Наличные"], ["card", "Карта"], ["transfer", "Перевод"]];
+  $("#revenue-methods").innerHTML = methods.map(([key, title]) => {
+    const value = asNumber(revenue.by_method?.[key]);
+    const pct = total > 0 ? Math.round((value / total) * 100) : 0;
+    return `
+      <div class="method-row">
+        <div class="method-line">
+          <span class="method-name"><span class="dot ${key}"></span>${title}</span>
+          <span class="method-value">${escapeHtml(money(value))} <span class="muted">${pct}%</span></span>
+        </div>
+        <div class="method-bar"><span class="${key}" style="width:${pct}%"></span></div>
+      </div>`;
+  }).join("");
+
+  const stock = state.report || {};
+  const lowParts = state.parts.filter((part) => asNumber(part.available) <= asNumber(part.min_qty));
+  $("#stock-report").innerHTML = `
+    <div class="stock-cards">
+      <div class="stat"><div class="label">Деталей</div><div class="value">${stock.parts_count ?? state.parts.length}</div></div>
+      <div class="stat"><div class="label">Стоимость склада</div><div class="value accent">${money(stock.stock_value)}</div></div>
+      <div class="stat"><div class="label">В резерве</div><div class="value">${money(stock.reserved_value)}</div></div>
+      <div class="stat"><div class="label">Низкий остаток</div><div class="value ${lowParts.length ? "danger" : ""}">${stock.low_stock_count ?? lowParts.length}</div></div>
+    </div>
+    <div class="low-list">
+      ${lowParts.length
+        ? lowParts.map((part) => `
+            <span class="low-chip">
+              ${escapeHtml(part.sku)} · ${escapeHtml(part.name)}
+              <b>${quantity(part.available)} / мин. ${quantity(part.min_qty)} ${escapeHtml(part.unit)}</b>
+            </span>`).join("")
+        : `<span class="muted">Низких остатков нет</span>`}
+    </div>
   `;
 }
 
@@ -211,9 +294,15 @@ function renderWorks() {
 function renderOrders() {
   $("#order-create").classList.toggle("hidden", !canManage());
   $("#orders-filter").value = state.filter;
-  const orders = state.orders.filter((order) => !state.filter || order.status === state.filter);
+  const query = state.orderQuery.trim().toLowerCase();
+  const orders = state.orders.filter((order) =>
+    (!state.filter || order.status === state.filter)
+    && (!query
+      || (order.number || "").toLowerCase().includes(query)
+      || (order.customer_name || "").toLowerCase().includes(query)));
+  const listNote = query || state.filter ? `Показано ${orders.length} из ${state.orders.length}` : "";
   $("#orders-body").innerHTML = orders.map((order) => `
-    <tr>
+    <tr class="clickable" data-order="${order.id}" title="Открыть заказ">
       <td>${escapeHtml(order.number)}</td>
       <td>${escapeHtml(order.customer_name || "—")}</td>
       <td>${statusBadge(order.status)}</td>
@@ -222,7 +311,7 @@ function renderOrders() {
       <td>${money(order.balance)}</td>
       <td><div class="row-actions"><button class="btn tiny" data-action="open-order" data-id="${order.id}">Открыть</button></div></td>
     </tr>
-  `).join("") || `<tr><td colspan="7" class="empty">Нет заказов</td></tr>`;
+  `).join("") || `<tr><td colspan="7" class="empty">${listNote || "Нет заказов"}</td></tr>`;
 }
 
 function orderActionButtons(order) {
@@ -573,7 +662,7 @@ async function handleHash() {
     return;
   }
   hideDrawer();
-  activateTab(["stock", "orders", "works"].includes(hash) ? hash : "stock");
+  activateTab(["stock", "orders", "works", "reports"].includes(hash) ? hash : "stock");
 }
 
 async function boot() {
@@ -591,6 +680,22 @@ async function boot() {
     $("#login-error").textContent = error.message;
   }
 }
+
+$("#demo-login").addEventListener("click", () => {
+  $("#login-email").value = "admin@demo.local";
+  $("#login-password").value = "secret123";
+  $("#login-form").requestSubmit();
+});
+
+$("#revenue-days").addEventListener("change", async (event) => {
+  state.revenueDays = Number(event.target.value) || 14;
+  try {
+    state.revenue = await api(`/reports/revenue?days=${state.revenueDays}`);
+    renderReports();
+  } catch (error) {
+    showToast(error.message, true);
+  }
+});
 
 $("#login-form").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -626,6 +731,10 @@ window.addEventListener("hashchange", handleHash);
 $("#parts-search").addEventListener("input", renderParts);
 $("#orders-filter").addEventListener("change", (event) => {
   state.filter = event.target.value;
+  renderOrders();
+});
+$("#orders-search").addEventListener("input", (event) => {
+  state.orderQuery = event.target.value;
   renderOrders();
 });
 
@@ -690,6 +799,17 @@ document.addEventListener("click", async (event) => {
     if (button.dataset.action === "payment") openPayment(id);
     if (button.dataset.action === "status") await changeStatus(id, button.dataset.status);
     if (button.dataset.action === "remove-item") await removeItem(id, Number(button.dataset.item));
+  } catch (error) {
+    showToast(error.message, true);
+  }
+});
+
+document.addEventListener("click", async (event) => {
+  if (event.target.closest("[data-action], button, a")) return;
+  const row = event.target.closest("tr[data-order]");
+  if (!row) return;
+  try {
+    await openOrder(Number(row.dataset.order));
   } catch (error) {
     showToast(error.message, true);
   }

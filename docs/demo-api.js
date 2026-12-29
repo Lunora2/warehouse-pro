@@ -1,5 +1,5 @@
 (() => {
-  const KEY = "warehouse_demo_v1";
+  const KEY = "warehouse_demo_v2";
   const realFetch = window.fetch.bind(window);
   const now = () => new Date().toISOString();
   const money = (value) => Math.round(Number(value || 0) * 100) / 100;
@@ -8,73 +8,191 @@
   const seedCreated = "2026-12-13T18:16:00";
 
   function seed() {
+    const day = 86400000;
+    const at = (daysAgo, hour = 10, minute = 0) => {
+      const d = new Date(Date.now() - daysAgo * day);
+      d.setUTCHours(hour, minute, 0, 0);
+      return d.toISOString();
+    };
+
+    const partSpec = [
+      // sku, name, unit, location, purchase, sale, stock, min
+      ["BRAKE-001", "Колодка тормозная", "шт", "A-1", 800, 1500, 16, 4],
+      ["OIL-001", "Фильтр масляный", "шт", "A-2", 300, 600, 3, 5],
+      ["OIL-002", "Масло моторное 5W-30", "л", "A-3", 450, 900, 24, 6],
+      ["SPARK-001", "Свеча зажигания", "шт", "B-1", 250, 500, 28, 10],
+      ["BELT-001", "Ремень ГРМ", "шт", "B-2", 1800, 3200, 5, 2],
+      ["BAT-001", "Аккумулятор 60Ah", "шт", "C-1", 5200, 8500, 4, 2],
+      ["DISC-001", "Тормозной диск", "шт", "A-4", 2200, 3800, 6, 2],
+      ["COOL-001", "Антифриз 5 л", "шт", "C-2", 700, 1300, 1, 3],
+    ];
+    const parts = partSpec.map(([sku, name, unit, location, purchase, sale, stock, min], idx) => ({
+      id: idx + 1, sku, name, unit, location,
+      purchase_price: purchase, sale_price: sale,
+      stock_qty: stock, reserved_qty: 0, min_qty: min,
+      created_at: at(30), updated_at: at(30),
+    }));
+
+    const workSpec = [
+      ["Замена колодок", 1000],
+      ["Замена масла", 500],
+      ["Диагностика подвески", 800],
+      ["Шиномонтаж", 1500],
+      ["Ремонт двигателя", 12000],
+    ];
+    const works = workSpec.map(([name, price], idx) => ({
+      id: idx + 1, name, price, is_active: true, created_at: at(30),
+    }));
+
+    let nextItem = 1;
+    let nextPayment = 1;
+    const partById = (id) => parts.find((part) => part.id === id);
+    const workById = (id) => works.find((work) => work.id === id);
+
+    function item(kind, refId, qty) {
+      const ref = kind === "part" ? partById(refId) : workById(refId);
+      const price = kind === "part" ? ref.sale_price : ref.price;
+      return {
+        id: nextItem++, kind,
+        part_id: kind === "part" ? refId : null,
+        work_id: kind === "work" ? refId : null,
+        name: ref.name, qty, unit_price: price, total: money(price * qty),
+      };
+    }
+    function payment(amount, method, daysAgo, key) {
+      return {
+        id: nextPayment++, amount, method,
+        idempotency_key: key, created_at: at(daysAgo, 12),
+      };
+    }
+    function hist(from, to, daysAgo, comment = "") {
+      return { from_status: from, to_status: to, comment, created_at: at(daysAgo, 11) };
+    }
+
+    function makeOrder(spec) {
+      const order = {
+        id: spec.id, number: spec.number, customer_name: spec.customer,
+        customer_phone: spec.phone || "", status: spec.status, notes: spec.notes || "",
+        total_parts: 0, total_works: 0, total: 0, paid: 0,
+        created_at: at(spec.daysAgo), updated_at: at(spec.daysAgo),
+        items: spec.items, payments: spec.payments || [],
+        status_history: spec.history || [],
+      };
+      const partsSum = order.items.filter((row) => row.kind === "part")
+        .reduce((sum, row) => sum + row.total, 0);
+      const worksSum = order.items.filter((row) => row.kind === "work")
+        .reduce((sum, row) => sum + row.total, 0);
+      order.total_parts = money(partsSum);
+      order.total_works = money(worksSum);
+      order.total = money(partsSum + worksSum);
+      order.paid = money(order.payments.reduce((sum, row) => sum + row.amount, 0));
+      return order;
+    }
+
+    const orders = [
+      makeOrder({
+        id: 1, number: "ORD-4C8D7EC72A", customer: "Анна Смирнова",
+        phone: "+7 900 111-22-33", status: "draft", daysAgo: 0,
+        items: [item("part", 2, 1)],
+        history: [],
+      }),
+      makeOrder({
+        id: 2, number: "ORD-9F31D0A6B4", customer: "Олег Соколов",
+        status: "draft", daysAgo: 0,
+        items: [item("part", 4, 2), item("work", 2, 1)],
+        history: [],
+      }),
+      makeOrder({
+        id: 3, number: "ORD-4C18A6D0E2", customer: "Иван Петров",
+        phone: "+7 900 000-00-00", status: "confirmed", daysAgo: 1,
+        items: [item("part", 1, 2), item("work", 1, 1)],
+        history: [hist("draft", "confirmed", 1)],
+      }),
+      makeOrder({
+        id: 4, number: "ORD-2A7B9C41D0", customer: "Мария Лебедева",
+        phone: "+7 921 555-10-20", status: "confirmed", daysAgo: 2,
+        items: [item("part", 6, 1)],
+        history: [hist("draft", "confirmed", 2)],
+      }),
+      makeOrder({
+        id: 5, number: "ORD-6BE4F1C9A3", customer: "Сергей Козлов",
+        status: "in_progress", daysAgo: 3,
+        items: [item("part", 7, 2), item("work", 5, 1)],
+        payments: [payment(10000, "cash", 1, "seed-advance-5")],
+        history: [hist("draft", "confirmed", 3), hist("confirmed", "in_progress", 2)],
+      }),
+      makeOrder({
+        id: 6, number: "ORD-0D5C7E3F92", customer: "Дмитрий Орлов",
+        phone: "+7 915 222-33-44", status: "ready", daysAgo: 4,
+        items: [item("part", 5, 1), item("work", 4, 1)],
+        payments: [payment(4700, "card", 3, "seed-card-6")],
+        history: [hist("draft", "confirmed", 4), hist("confirmed", "in_progress", 3),
+          hist("in_progress", "ready", 2)],
+      }),
+      makeOrder({
+        id: 7, number: "ORD-7A20B6C4E1", customer: "Елена Волкова",
+        status: "paid", daysAgo: 5,
+        items: [item("part", 1, 2), item("work", 1, 1)],
+        payments: [payment(4000, "card", 4, "seed-card-7")],
+        history: [hist("draft", "confirmed", 5), hist("confirmed", "in_progress", 4),
+          hist("in_progress", "ready", 3), hist("ready", "paid", 2, "paid in full")],
+      }),
+      makeOrder({
+        id: 8, number: "ORD-3E9F0B1D75", customer: "Павел Громов",
+        phone: "+7 903 777-88-99", status: "paid", daysAgo: 7,
+        items: [item("part", 3, 1), item("work", 2, 1)],
+        payments: [payment(1400, "cash", 6, "seed-cash-8")],
+        history: [hist("draft", "confirmed", 7), hist("confirmed", "in_progress", 6),
+          hist("in_progress", "ready", 5), hist("ready", "paid", 4, "paid in full")],
+      }),
+      makeOrder({
+        id: 9, number: "ORD-5C6D7E8F90", customer: "Наталья Киселёва",
+        status: "paid", daysAgo: 10,
+        items: [item("part", 6, 1), item("work", 3, 1)],
+        payments: [payment(9300, "transfer", 9, "seed-transfer-9")],
+        history: [hist("draft", "confirmed", 10), hist("confirmed", "in_progress", 9),
+          hist("in_progress", "ready", 8), hist("ready", "paid", 7, "paid in full")],
+      }),
+      makeOrder({
+        id: 10, number: "ORD-8B1A2C3D4E", customer: "Игорь Мельников",
+        status: "paid", daysAgo: 12,
+        items: [item("part", 7, 2), item("work", 4, 1)],
+        payments: [payment(9100, "card", 11, "seed-card-10")],
+        history: [hist("draft", "confirmed", 12), hist("confirmed", "in_progress", 11),
+          hist("in_progress", "ready", 10), hist("ready", "paid", 9, "paid in full")],
+      }),
+      makeOrder({
+        id: 11, number: "ORD-1F2E3D4C5B", customer: "Татьяна Белова",
+        status: "paid", daysAgo: 14,
+        items: [item("part", 8, 1)],
+        payments: [payment(1300, "cash", 13, "seed-cash-11")],
+        history: [hist("draft", "confirmed", 14), hist("confirmed", "in_progress", 13),
+          hist("in_progress", "ready", 12), hist("ready", "paid", 12, "paid in full")],
+      }),
+      makeOrder({
+        id: 12, number: "ORD-4D5E6F7A8B", customer: "Виктор Егоров",
+        status: "cancelled", daysAgo: 6,
+        items: [item("part", 2, 1)],
+        history: [hist("draft", "cancelled", 6, "клиент отказался")],
+      }),
+    ];
+
+    // резервы — по активным заказам (confirmed / in_progress)
+    for (const order of orders) {
+      if (!["confirmed", "in_progress"].includes(order.status)) continue;
+      for (const row of order.items.filter((r) => r.kind === "part")) {
+        const part = partById(row.part_id);
+        part.reserved_qty = quantity(part.reserved_qty + row.qty);
+      }
+    }
+
     return {
-      parts: [
-        {
-          id: 1, sku: "BRAKE-001", name: "Колодка тормозная", unit: "шт",
-          purchase_price: 800, sale_price: 1500, stock_qty: 8, reserved_qty: 2,
-          min_qty: 3, location: "A-1", created_at: seedCreated, updated_at: seedCreated,
-        },
-        {
-          id: 2, sku: "OIL-001", name: "Фильтр масляный", unit: "шт",
-          purchase_price: 300, sale_price: 600, stock_qty: 2, reserved_qty: 0,
-          min_qty: 5, location: "A-2", created_at: seedCreated, updated_at: seedCreated,
-        },
-      ],
-      works: [
-        { id: 1, name: "Замена колодок", price: 1000, is_active: true, created_at: seedCreated },
-      ],
-      orders: [
-        {
-          id: 1, number: "ORD-4C8D7EC72A", customer_name: "Иван Петров",
-          customer_phone: "+7 900 000-00-00", status: "confirmed", notes: "",
-          total_parts: 3000, total_works: 1000, total: 4000, paid: 0,
-          created_at: seedCreated, updated_at: seedCreated,
-          items: [
-            { id: 1, kind: "part", part_id: 1, work_id: null, name: "Колодка тормозная", qty: 2, unit_price: 1500, total: 3000 },
-            { id: 2, kind: "work", part_id: null, work_id: 1, name: "Замена колодок", qty: 1, unit_price: 1000, total: 1000 },
-          ],
-          payments: [],
-          status_history: [
-            { from_status: "draft", to_status: "confirmed", comment: "", created_at: seedCreated },
-          ],
-        },
-        {
-          id: 2, number: "ORD-7D25CAE419", customer_name: "Анна Смирнова",
-          customer_phone: "", status: "draft", notes: "",
-          total_parts: 600, total_works: 0, total: 600, paid: 0,
-          created_at: seedCreated, updated_at: seedCreated,
-          items: [
-            { id: 3, kind: "part", part_id: 2, work_id: null, name: "Фильтр масляный", qty: 1, unit_price: 600, total: 600 },
-          ],
-          payments: [],
-          status_history: [],
-        },
-        {
-          id: 3, number: "ORD-4BFD3D2246", customer_name: "Сергей Козлов",
-          customer_phone: "", status: "paid", notes: "",
-          total_parts: 3000, total_works: 1000, total: 4000, paid: 4000,
-          created_at: seedCreated, updated_at: seedCreated,
-          items: [
-            { id: 4, kind: "part", part_id: 1, work_id: null, name: "Колодка тормозная", qty: 2, unit_price: 1500, total: 3000 },
-            { id: 5, kind: "work", part_id: null, work_id: 1, name: "Замена колодок", qty: 1, unit_price: 1000, total: 1000 },
-          ],
-          payments: [
-            { id: 1, amount: 4000, method: "card", idempotency_key: "seed-paid", created_at: seedCreated },
-          ],
-          status_history: [
-            { from_status: "draft", to_status: "confirmed", comment: "", created_at: seedCreated },
-            { from_status: "confirmed", to_status: "in_progress", comment: "", created_at: seedCreated },
-            { from_status: "in_progress", to_status: "ready", comment: "", created_at: seedCreated },
-            { from_status: "ready", to_status: "paid", comment: "paid in full", created_at: seedCreated },
-          ],
-        },
-      ],
-      nextPart: 3,
-      nextWork: 2,
-      nextOrder: 4,
-      nextItem: 6,
-      nextPayment: 2,
+      parts, works, orders,
+      nextPart: parts.length + 1,
+      nextWork: works.length + 1,
+      nextOrder: orders.length + 1,
+      nextItem,
+      nextPayment,
     };
   }
 
@@ -435,13 +553,17 @@
       if (!["confirmed", "in_progress", "ready"].includes(order.status)) {
         return fail(409, "Payment is not allowed in this status", "payment_not_allowed");
       }
+      const method = body?.method || "cash";
+      if (!["cash", "card", "transfer"].includes(method)) {
+        return fail(422, "method must be cash, card or transfer", "validation_error");
+      }
       const amount = money(body?.amount);
       if (amount <= 0) return fail(422, "amount must be positive", "validation_error");
       if (money(order.paid + amount) > order.total) {
         return fail(400, "Payment exceeds order total", "overpayment");
       }
       order.payments.push({
-        id: db.nextPayment++, amount, method: body?.method || "cash",
+        id: db.nextPayment++, amount, method,
         idempotency_key: key || null, created_at: now(),
       });
       order.paid = money(order.paid + amount);
@@ -452,6 +574,51 @@
       order.updated_at = now();
       save(db);
       return ok(200, decorateOrder(order));
+    }
+
+    if (parts[0] === "reports" && parts[1] === "revenue" && method === "GET") {
+      const days = Math.max(1, Math.min(90, Number(params.get("days") || 14)));
+      const dayKey = (value) => new Date(value).toISOString().slice(0, 10);
+      const today = new Date();
+      today.setUTCHours(0, 0, 0, 0);
+      const dayList = [];
+      for (let offset = days - 1; offset >= 0; offset -= 1) {
+        const d = new Date(today.getTime() - offset * 86400000);
+        dayList.push(d.toISOString().slice(0, 10));
+      }
+      const startKey = dayList[0];
+      const methods = ["cash", "card", "transfer"];
+      const byMethod = { cash: 0, card: 0, transfer: 0 };
+      const dailyMap = new Map(dayList.map((key) => [key, { cash: 0, card: 0, transfer: 0 }]));
+      let paymentsCount = 0;
+      for (const order of db.orders) {
+        for (const pay of order.payments || []) {
+          const key = dayKey(pay.created_at);
+          if (key < startKey || !dailyMap.has(key)) continue;
+          paymentsCount += 1;
+          const bucket = methods.includes(pay.method) ? pay.method : "cash";
+          byMethod[bucket] = money(byMethod[bucket] + pay.amount);
+          dailyMap.get(key)[bucket] = money(dailyMap.get(key)[bucket] + pay.amount);
+        }
+      }
+      const daily = dayList.map((key) => {
+        const row = dailyMap.get(key);
+        return { date: key, ...row, total: money(row.cash + row.card + row.transfer) };
+      });
+      const totalRevenue = money(byMethod.cash + byMethod.card + byMethod.transfer);
+      const paidOrdersCount = db.orders.filter((order) => order.status === "paid").length;
+      const outstanding = db.orders
+        .filter((order) => !["paid", "cancelled"].includes(order.status))
+        .reduce((sum, order) => sum + (order.total - order.paid), 0);
+      return ok(200, {
+        total_revenue: totalRevenue,
+        payments_count: paymentsCount,
+        average_payment: money(paymentsCount ? totalRevenue / paymentsCount : 0),
+        paid_orders_count: paidOrdersCount,
+        outstanding: money(outstanding),
+        by_method: byMethod,
+        daily,
+      });
     }
 
     if (parts[0] === "reports" && parts[1] === "stock" && method === "GET") {
